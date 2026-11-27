@@ -188,13 +188,14 @@ describe('reconcile', () => {
     expect(due).toBeLessThanOrEqual(10 * 60000);
   }, 20000);
 
-  it('resumes a stalled import from the saved page', async () => {
+  it('resumes a stalled import from before the watchdog from the saved page', async () => {
     const { calls } = mockFetch();
     const { swell, db } = connected({ sync: { enabled: true } });
     await reconcile(createAppRequest({ swell }));
     await swell.put('/connections/state1', {
       backfill_page: 4,
       date_backfill_updated: minutesAgo(30),
+      date_backfill_due: null,
     });
     calls.length = 0;
 
@@ -203,6 +204,38 @@ describe('reconcile', () => {
     const kick = calls.find((c) => c.url.includes('/functions/gorgias/sync'))!;
     expect(kick.body).toEqual({ page: 4 });
     expect(Date.parse(db.state!.date_backfill_due)).toBeGreaterThan(Date.now());
+  }, 20000);
+
+  it('leaves an on-time stall to the watchdog, so the two never start two chains', async () => {
+    const { calls } = mockFetch();
+    const { swell } = connected({ sync: { enabled: true } });
+    await reconcile(createAppRequest({ swell }));
+    await swell.put('/connections/state1', {
+      backfill_page: 4,
+      date_backfill_updated: minutesAgo(12),
+      date_backfill_due: minutesAgo(2),
+    });
+    calls.length = 0;
+
+    const result = await reconcile(createAppRequest({ swell }));
+    expect(result.import).toBe('running');
+    expect(calls.some((c) => c.url.includes('/functions/gorgias/sync'))).toBe(false);
+  }, 20000);
+
+  it('takes over a stall whose watchdog run was lost', async () => {
+    const { calls } = mockFetch();
+    const { swell } = connected({ sync: { enabled: true } });
+    await reconcile(createAppRequest({ swell }));
+    await swell.put('/connections/state1', {
+      backfill_page: 4,
+      date_backfill_updated: minutesAgo(40),
+      date_backfill_due: minutesAgo(30),
+    });
+    calls.length = 0;
+
+    const result = await reconcile(createAppRequest({ swell }));
+    expect(result.import).toBe('resumed');
+    expect(calls.find((c) => c.url.includes('/functions/gorgias/sync'))!.body).toEqual({ page: 4 });
   }, 20000);
 
   it('forgets old ids when switching helpdesks', async () => {

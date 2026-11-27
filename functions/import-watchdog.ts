@@ -1,5 +1,5 @@
 import { appSecrets } from './lib/auth';
-import { resumeImport } from './lib/connect';
+import { EARLY_MS, resumeImport } from './lib/connect';
 import { connectionFromSettings } from './lib/gorgias';
 import { loadState, saveState } from './lib/state';
 
@@ -19,9 +19,10 @@ export default async function (req: SwellRequest) {
   if (state.backfill_done || !state.date_backfill_due) {
     return { resumed: false };
   }
-  // A batch was saved after this run was scheduled
+  // A batch was saved after this run was scheduled (a run a few seconds early
+  // still counts: it can't wait for the next one)
   const now = new Date();
-  if (Date.parse(state.date_backfill_due) > now.getTime()) {
+  if (Date.parse(state.date_backfill_due) > now.getTime() + EARLY_MS) {
     return { resumed: false };
   }
 

@@ -14,6 +14,11 @@ import { functionUrl } from './urls';
 const HEALTH_CHECK_MS = 60 * 60 * 1000;
 const RETRY_AFTER_ERROR_MS = 15 * 60 * 1000;
 export const IMPORT_STALL_MS = 10 * 60 * 1000;
+// A scheduled run may come a little early.
+export const EARLY_MS = 5 * 1000;
+// The watchdog restarts a stall at date_backfill_due. Reconcile restarts one
+// only when that run is this late, so the two never start two chains.
+const WATCHDOG_LOST_MS = 5 * 60 * 1000;
 
 // When an import with no progress by then counts as stalled. Every saved batch
 // moves it, so the watchdog's scheduled run only comes when the chain stops.
@@ -99,7 +104,11 @@ async function continueImport(
   }
   if (state.backfill_done) return { state, phase: 'done' };
 
-  if (elapsed(now, state.date_backfill_updated) > IMPORT_STALL_MS) {
+  // Stalled, and the watchdog's run is missing or long overdue: an import from
+  // before the watchdog, or a scheduled run that was lost.
+  const watchdogLost =
+    !state.date_backfill_due || elapsed(now, state.date_backfill_due) > WATCHDOG_LOST_MS;
+  if (elapsed(now, state.date_backfill_updated) > IMPORT_STALL_MS && watchdogLost) {
     state = await resumeImport(req, state, secrets, now);
     return { state, phase: 'resumed' };
   }

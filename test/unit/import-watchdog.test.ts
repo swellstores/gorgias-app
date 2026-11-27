@@ -36,6 +36,12 @@ describe('import-watchdog', () => {
     expect(Date.parse(db.state!.date_backfill_due)).toBeGreaterThan(Date.now() + 9 * 60000);
   });
 
+  it('still restarts when its run comes a few seconds early', async () => {
+    const { req, calls } = setup({ date_backfill_due: new Date(Date.now() + 3000).toISOString() });
+    await expect(watchdog(req)).resolves.toEqual({ resumed: true, page: 3 });
+    expect(syncCalls(calls)).toHaveLength(1);
+  });
+
   it('does nothing when a batch was saved after the run was scheduled', async () => {
     const { req, calls } = setup({ date_backfill_due: minutesFromNow(8) });
     await expect(watchdog(req)).resolves.toEqual({ resumed: false });
