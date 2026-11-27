@@ -130,3 +130,7 @@ models/             Customer fields and the connections collection
 settings/           App settings (connection, sync)
 test/               Vitest unit tests and helpers
 ```
+
+## License
+
+MIT. See [LICENSE](LICENSE). Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).

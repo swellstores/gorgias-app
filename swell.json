@@ -1,5 +1,6 @@
 {
 	"description": "Swell customers and recent orders in Gorgias, open tickets in Swell",
+	"repository_url": "https://github.com/swellstores/gorgias-app",
 	"id": "gorgias",
 	"name": "Gorgias",
 	"type": "integration",
