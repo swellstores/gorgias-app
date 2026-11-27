@@ -8,6 +8,8 @@ export const config: SwellConfig = {
     // import watchdog restarts a stalled import within minutes. Idle runs make
     // two reads (settings and the connections record).
     schedule: '12 * * * *',
+    // Not run at all until the connection settings are filled in
+    conditions: { $settings: { connection: { api_key: { $empty: false } } } },
   },
 };
 
