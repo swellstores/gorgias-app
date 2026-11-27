@@ -1,7 +1,9 @@
+import { reconcile } from './lib/connect';
 import { GorgiasClient, GorgiasError, connectionFromSettings } from './lib/gorgias';
 
 export const config: SwellConfig = {
-  description: 'Check the Gorgias subdomain, agent email and API key',
+  description:
+    'Check the Gorgias subdomain, agent email and API key, then connect: create or update the integration and sidebar widget, and start the customer import',
   action: true,
 };
 
@@ -46,5 +48,15 @@ export default async function (req: SwellRequest) {
     fail("Couldn't reach Gorgias. Try again in a minute.");
   }
 
-  return { message: `Connected to Gorgias ${helpdesk}.` };
+  // Connect now rather than at the next hourly check
+  const result = await reconcile(req, { force: true });
+  if (result.status === 'error') {
+    fail(`Gorgias accepted the API key, but connecting failed: ${result.error}`);
+  }
+  const importing = result.import === 'started' || result.import === 'resumed' || result.import === 'running';
+  return {
+    message: importing
+      ? `Connected to Gorgias ${helpdesk}. Importing customers with orders.`
+      : `Connected to Gorgias ${helpdesk}.`,
+  };
 }

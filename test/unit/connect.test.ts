@@ -182,11 +182,15 @@ describe('reconcile', () => {
     expect(kick.headers['x-swell-gorgias-secret']).toBe((await secretsFor()).internal);
     expect(kick.headers.Authorization).toBe(PUBLIC_KEY);
     expect(db.state).toMatchObject({ backfill_subdomain: 'acme', backfill_page: 1 });
+    // The watchdog's scheduled run, 10 minutes out
+    const due = Date.parse(db.state!.date_backfill_due) - Date.now();
+    expect(due).toBeGreaterThan(9 * 60000);
+    expect(due).toBeLessThanOrEqual(10 * 60000);
   }, 20000);
 
   it('resumes a stalled import from the saved page', async () => {
     const { calls } = mockFetch();
-    const { swell } = connected({ sync: { enabled: true } });
+    const { swell, db } = connected({ sync: { enabled: true } });
     await reconcile(createAppRequest({ swell }));
     await swell.put('/connections/state1', {
       backfill_page: 4,
@@ -198,6 +202,7 @@ describe('reconcile', () => {
     expect(result.import).toBe('resumed');
     const kick = calls.find((c) => c.url.includes('/functions/gorgias/sync'))!;
     expect(kick.body).toEqual({ page: 4 });
+    expect(Date.parse(db.state!.date_backfill_due)).toBeGreaterThan(Date.now());
   }, 20000);
 
   it('forgets old ids when switching helpdesks', async () => {

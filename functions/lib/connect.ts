@@ -1,7 +1,9 @@
 // Dashboard-driven connection: the merchant saves their Gorgias API key in the
-// app settings, and reconcile() (run every minute by functions/reconcile.ts)
-// provisions Gorgias when the settings change, re-checks the connection
-// hourly and keeps the customer import moving.
+// app settings and chooses Test connection, which runs reconcile() at once.
+// The hourly cron (functions/reconcile.ts) runs it too: it provisions Gorgias
+// when the settings change, re-checks the connection and restarts a stalled
+// customer import. functions/import-watchdog.ts restarts a stall sooner, and
+// only runs while an import is in progress.
 
 import { AppSecrets, SECRET_HEADER, appSecrets, sha256Hex } from './auth';
 import { GorgiasClient, GorgiasError, connectionFromSettings } from './gorgias';
@@ -11,7 +13,13 @@ import { functionUrl } from './urls';
 
 const HEALTH_CHECK_MS = 60 * 60 * 1000;
 const RETRY_AFTER_ERROR_MS = 15 * 60 * 1000;
-const IMPORT_STALL_MS = 10 * 60 * 1000;
+export const IMPORT_STALL_MS = 10 * 60 * 1000;
+
+// When an import with no progress by then counts as stalled. Every saved batch
+// moves it, so the watchdog's scheduled run only comes when the chain stops.
+export function importDue(now: Date): string {
+  return new Date(now.getTime() + IMPORT_STALL_MS).toISOString();
+}
 
 export interface ReconcileResult {
   status: 'incomplete' | 'connected' | 'error';
@@ -45,7 +53,7 @@ export function describeError(err: unknown): string {
 }
 
 // Calls the sync route through the gateway. Fire-and-forget: the import chain
-// is restarted by reconcile() if a link is lost.
+// is restarted by the watchdog (or reconcile) if a link is lost.
 export function callSync(
   req: SwellRequest,
   secrets: AppSecrets,
@@ -84,6 +92,7 @@ async function continueImport(
       backfill_done: false,
       backfill_synced: 0,
       date_backfill_updated: now.toISOString(),
+      date_backfill_due: importDue(now),
     });
     callSync(req, secrets, { page: 1 });
     return { state, phase: 'started' };
@@ -91,13 +100,25 @@ async function continueImport(
   if (state.backfill_done) return { state, phase: 'done' };
 
   if (elapsed(now, state.date_backfill_updated) > IMPORT_STALL_MS) {
-    state = await saveState(req.swell, state, {
-      date_backfill_updated: now.toISOString(),
-    });
-    callSync(req, secrets, { page: state.backfill_page || 1 });
+    state = await resumeImport(req, state, secrets, now);
     return { state, phase: 'resumed' };
   }
   return { state, phase: 'running' };
+}
+
+// Restarts the import chain from the saved page.
+export async function resumeImport(
+  req: SwellRequest,
+  state: ConnectionState,
+  secrets: AppSecrets,
+  now: Date,
+): Promise<ConnectionState> {
+  state = await saveState(req.swell, state, {
+    date_backfill_updated: now.toISOString(),
+    date_backfill_due: importDue(now),
+  });
+  callSync(req, secrets, { page: state.backfill_page || 1 });
+  return state;
 }
 
 export async function reconcile(

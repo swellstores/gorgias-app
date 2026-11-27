@@ -54,7 +54,11 @@
     },
     "date_backfill_updated": {
       "type": "date",
-      "description": "Last progress on the import. The reconcile function restarts a stalled import from backfill_page"
+      "description": "Last progress on the import. A stalled import restarts from backfill_page"
+    },
+    "date_backfill_due": {
+      "type": "date",
+      "description": "When the import counts as stalled if no batch is saved before then. The import-watchdog function runs at this time; it is cleared when the import finishes"
     }
   }
 }

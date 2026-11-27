@@ -66,6 +66,8 @@ describe('sync function', () => {
     const result = (await handler(req)) as SwellData;
     expect(result).toMatchObject({ mode: 'import', processed: 2, done: false });
     expect(db.state).toMatchObject({ backfill_page: 2, backfill_done: false, backfill_synced: 2 });
+    // Each batch moves the watchdog's run past it
+    expect(Date.parse(db.state!.date_backfill_due)).toBeGreaterThan(Date.now() + 9 * 60000);
     const chain = calls.find((c) => c.url.includes('/functions/gorgias/sync'))!;
     expect(chain.url).toBe('https://teststore.swell.store/functions/gorgias/sync');
     expect(chain.body).toEqual({ page: 2 });
@@ -77,7 +79,7 @@ describe('sync function', () => {
     const { req, db, calls } = await setup({ page: 2 }, { backfill_page: 2, backfill_synced: 2 });
     const result = (await handler(req)) as SwellData;
     expect(result.done).toBe(true);
-    expect(db.state).toMatchObject({ backfill_done: true, backfill_synced: 4 });
+    expect(db.state).toMatchObject({ backfill_done: true, backfill_synced: 4, date_backfill_due: null });
     expect(calls.some((c) => c.url.includes('/functions/gorgias/sync'))).toBe(false);
   }, 20000);
 

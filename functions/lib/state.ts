@@ -20,6 +20,7 @@ export interface ConnectionState {
   backfill_done?: boolean;
   backfill_synced?: number;
   date_backfill_updated?: string;
+  date_backfill_due?: string | null;
 }
 
 interface SwellClient {

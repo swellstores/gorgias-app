@@ -35,7 +35,7 @@
 		{
 			"id": "setup",
 			"title": "Connected in minutes",
-			"description": "Enter your Gorgias subdomain, agent email and API key, and save. The app creates the integration and sidebar widget for you.",
+			"description": "Enter your Gorgias subdomain, agent email and API key, then choose Test connection. The app creates the integration and sidebar widget.",
 			"image_src": "assets/screenshots/4-setup.png"
 		}
 	]

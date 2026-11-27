@@ -1,5 +1,5 @@
 import { appSecrets, verifySecretHeader } from './lib/auth';
-import { callSync } from './lib/connect';
+import { callSync, importDue } from './lib/connect';
 import { GorgiasClient, connectionFromSettings } from './lib/gorgias';
 import { loadState, saveState } from './lib/state';
 import { syncAccountToGorgias } from './lib/sync-account';
@@ -17,7 +17,8 @@ export const config: SwellConfig = {
 
 // Small batches with a self-invocation chain: each invocation stays within the
 // 10s function budget and the Gorgias rate bucket (40 req/20s). Progress is
-// saved after every batch, and reconcile() restarts a stalled chain from it.
+// saved after every batch, and the import watchdog restarts a stalled chain
+// from it.
 const BATCH_SIZE = 2;
 
 export default async function (req: SwellRequest) {
@@ -76,12 +77,15 @@ export default async function (req: SwellRequest) {
   }
 
   const done = accounts.length < BATCH_SIZE || page >= maxPages;
+  const now = new Date();
   state = await saveState(req.swell, state, {
     backfill_page: done ? page : page + 1,
     backfill_done: done,
     backfill_synced:
       (state.backfill_synced || 0) + results.filter((r) => r.synced).length,
-    date_backfill_updated: new Date().toISOString(),
+    date_backfill_updated: now.toISOString(),
+    // Moves the watchdog's run past this batch, or cancels it when done
+    date_backfill_due: done ? null : importDue(now),
   });
   if (!done) {
     callSync(req, secrets, { page: page + 1 });
