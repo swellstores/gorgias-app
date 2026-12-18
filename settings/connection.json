@@ -1,14 +1,14 @@
 {
   "$schema": "https://json.swell.store/setting.json",
   "label": "Gorgias connection",
-  "description": "Connect your Gorgias helpdesk. After you save, choose Test connection: it checks the subdomain, email and API key, and connects right away. Otherwise the app connects at its next hourly check.",
+  "description": "Without a connection test, the app connects at its next hourly check.",
   "actions": [
     {
       "id": "test_connection",
       "label": "Test connection",
       "function": "test-connection",
       "loading_label": "Testing…",
-      "hint": "Checks the subdomain, agent email and API key with Gorgias"
+      "hint": "Checks the subdomain, agent email and API key, and connects right away"
     }
   ],
   "fields": [
@@ -32,7 +32,7 @@
       "label": "API key",
       "type": "secret",
       "required": true,
-      "description": "Gorgias REST API key (Settings → You → REST API)"
+      "description": "Gorgias → Settings → You → REST API"
     }
   ]
 }

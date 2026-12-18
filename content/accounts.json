@@ -6,7 +6,6 @@
       "id": "open_ticket_count",
       "label": "Open tickets",
       "type": "integer",
-      "description": "Number of open Gorgias tickets from this customer",
       "readonly": true
     },
     {
